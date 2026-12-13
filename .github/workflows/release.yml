@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 and this builds installers for every OS,
-# then publishes a GitHub Release carrying all of them.
+# Push a tag like v0.2.0 and this builds installers and standalone
+# binaries for every OS, then publishes a GitHub Release with all of them.
 on:
   push:
     tags: ["v*"]
@@ -18,10 +18,16 @@ jobs:
         include:
           - os: ubuntu-22.04
             args: ""
+            bin: target/release/uploadit-tauri
+            standalone: uploadit-linux-x64
           - os: windows-latest
             args: ""
+            bin: target/release/uploadit-tauri.exe
+            standalone: uploadit-windows-x64.exe
           - os: macos-latest
             args: "--target universal-apple-darwin"
+            bin: target/universal-apple-darwin/release/uploadit-tauri
+            standalone: uploadit-macos-universal
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -47,10 +53,21 @@ jobs:
       - name: Build app + installers
         run: cargo tauri build ${{ matrix.args }}
 
+      # Standalone binary (no installer): copy the release executable under
+      # a per-OS name so Linux/macOS files do not collide when merged.
+      - name: Prepare standalone binary
+        shell: bash
+        run: |
+          mkdir -p standalone
+          cp "${{ matrix.bin }}" "standalone/${{ matrix.standalone }}"
+          ls -lh standalone
+
       - uses: actions/upload-artifact@v4
         with:
           name: uploadit-${{ matrix.os }}
-          path: target/**/bundle/**
+          path: |
+            target/**/bundle/**
+            standalone/**
           if-no-files-found: error
 
   publish:
@@ -72,7 +89,9 @@ jobs:
           mkdir -p dist
           find artifacts -type f \( -name 'uploadit_*.deb' -o -name 'uploadit_*.AppImage' \
             -o -name 'uploadit-*.rpm' -o -name 'uploadit_*.msi' -o -name 'uploadit_*.exe' \
-            -o -name 'uploadit_*.dmg' -o -name 'uploadit_*.tar.gz' \) | while read -r f; do
+            -o -name 'uploadit_*.dmg' -o -name 'uploadit_*.tar.gz' \
+            -o -name 'uploadit-linux-x64' -o -name 'uploadit-windows-x64.exe' \
+            -o -name 'uploadit-macos-universal' \) | while read -r f; do
             name="$(basename "$f")"
             if [ -e "dist/$name" ]; then
               echo "duplicate installer name: $name" >&2

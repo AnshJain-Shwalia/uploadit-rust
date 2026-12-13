@@ -26,10 +26,16 @@ jobs:
         include:
           - os: ubuntu-22.04
             args: ""
+            bin: target/release/uploadit-tauri
+            standalone: uploadit-linux-x64
           - os: windows-latest
             args: ""
+            bin: target/release/uploadit-tauri.exe
+            standalone: uploadit-windows-x64.exe
           - os: macos-latest
             args: "--target universal-apple-darwin"
+            bin: target/universal-apple-darwin/release/uploadit-tauri
+            standalone: uploadit-macos-universal
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -55,8 +61,19 @@ jobs:
       - name: Build app + installers
         run: cargo tauri build ${{ matrix.args }}
 
+      # Standalone binary (no installer): copy the release executable under
+      # a per-OS name so Linux/macOS files do not collide when merged.
+      - name: Prepare standalone binary
+        shell: bash
+        run: |
+          mkdir -p standalone
+          cp "${{ matrix.bin }}" "standalone/${{ matrix.standalone }}"
+          ls -lh standalone
+
       - uses: actions/upload-artifact@v4
         with:
           name: uploadit-${{ matrix.os }}
-          path: target/**/bundle/**
+          path: |
+            target/**/bundle/**
+            standalone/**
           if-no-files-found: error

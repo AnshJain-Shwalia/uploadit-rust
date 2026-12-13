@@ -8,20 +8,31 @@
   </head>
   <body>
     <header>
-      <h1>uploadit</h1>
-      <p class="tagline">
-        Share large folders through GitHub repos plus a tiny
-        <code>.map</code> manifest — no size limits, no cloud storage bill.
-      </p>
-      <nav class="tabs">
-        <button id="tab-upload" class="tab active" type="button">Upload</button>
-        <button id="tab-download" class="tab" type="button">Download</button>
+      <div class="brand">
+        <img class="logo" src="icon.svg" alt="" width="44" height="44" />
+        <div>
+          <h1>uploadit</h1>
+          <p class="tagline">
+            Share large folders through GitHub repos plus a tiny
+            <code>.map</code> manifest. No size limits, no cloud storage bill.
+          </p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Upload or download">
+        <button id="tab-upload" class="tab active" type="button" role="tab"
+                aria-selected="true" aria-controls="panel-upload">↑ Upload</button>
+        <button id="tab-download" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-download">↓ Download</button>
       </nav>
     </header>
 
     <main>
       <!-- ===================== UPLOAD ===================== -->
-      <section id="panel-upload">
+      <section id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
+        <div>
+          <h2>Upload a folder</h2>
+          <p class="panel-desc">Chunks go to new GitHub repos. You get one <code>.map</code> file back.</p>
+        </div>
         <div class="field">
           <label for="up-token">GitHub token</label>
           <div class="row">
@@ -76,7 +87,11 @@
       </section>
 
       <!-- ===================== DOWNLOAD ===================== -->
-      <section id="panel-download" hidden>
+      <section id="panel-download" role="tabpanel" aria-labelledby="tab-download" hidden>
+        <div>
+          <h2>Download a folder</h2>
+          <p class="panel-desc">Give it a <code>.map</code> file. Files come back exactly as uploaded.</p>
+        </div>
         <div class="field">
           <label for="down-map">.map file</label>
           <div class="row">
@@ -111,8 +126,19 @@
         <button id="down-start" class="primary" type="button">Download folder</button>
       </section>
 
+      <section class="progress-section" id="progress-section" hidden>
+        <div class="progress-head">
+          <span id="progress-label">Working…</span>
+          <span id="progress-count"></span>
+        </div>
+        <div class="progress-track"><div id="progress-bar"></div></div>
+      </section>
+
       <section class="log-section">
-        <h2>Log</h2>
+        <div class="log-head">
+          <h2>Log</h2>
+          <button id="log-clear" class="secondary small" type="button">Clear</button>
+        </div>
         <pre id="log" aria-live="polite"></pre>
       </section>
     </main>

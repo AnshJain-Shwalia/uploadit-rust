@@ -6,6 +6,8 @@ Upload a folder to GitHub as a set of chunked git repositories, then download it
 
 Download the installer for your operating system from the [releases page](https://github.com/AnshJain-Shwalia/uploadit-rust/releases). You also need `git` installed and on your `PATH`, because the app runs `git` commands directly.
 
+Each release also attaches standalone binaries (`uploadit-windows-x64.exe`, `uploadit-linux-x64`, `uploadit-macos-universal`) for users who do not want an installer. The Windows standalone binary needs the WebView2 runtime installed in advance. The Linux standalone binary needs the system WebKitGTK libraries installed, so the `.deb`, `.rpm`, or AppImage download suits most Linux users better.
+
 To build from source instead, see [Building from source](#building-from-source) below.
 
 ## Upload a folder
