@@ -64,9 +64,28 @@ jobs:
           merge-multiple: true
           path: artifacts
 
+      # Flatten every installer into dist/. The release action's files glob
+      # fails when it matches directories (artifacts/<kind>/...), and the
+      # bundle folders nest installers one level down per OS.
+      - name: Collect installers into dist
+        run: |
+          mkdir -p dist
+          find artifacts -type f \( -name '*.deb' -o -name '*.AppImage' \
+            -o -name '*.rpm' -o -name '*.msi' -o -name '*.exe' \
+            -o -name '*.dmg' -o -name '*.app.tar.gz' \) | while read -r f; do
+            name="$(basename "$f")"
+            if [ -e "dist/$name" ]; then
+              echo "duplicate installer name: $name" >&2
+              exit 1
+            fi
+            cp "$f" dist/
+          done
+          ls -lh dist
+
       - name: Create release with all installers attached
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: uploadit ${{ github.ref_name }}
-          files: artifacts/**/*
+          files: dist/*
+          fail_on_unmatched_files: true
