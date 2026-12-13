@@ -1,103 +1,99 @@
-# uploadit — Tauri/Rust edition
+# uploadit
 
-Share large folders using GitHub repos as chunk storage plus a tiny `.map`
-manifest file. This is the Rust/Tauri rewrite of the original Python tool
-(one directory up); there is no Python anywhere in this app.
+Upload a folder to GitHub as a set of chunked git repositories, then download it back later using a small `.map` file. The app is written in Rust with Tauri. It also reads `.map` files created by the original Python version.
+
+## Get the app
+
+Download the installer for your operating system from the [releases page](https://github.com/AnshJain-Shwalia/uploadit-rust/releases). You also need `git` installed and on your `PATH`, because the app runs `git` commands directly.
+
+To build from source instead, see [Building from source](#building-from-source) below.
+
+## Upload a folder
+
+1. Create a GitHub token with the `repo` scope. Paste it into the GitHub token field and click **Validate**. The app does not write the token to any file or repo config.
+2. Pick the folder to upload with **Browse**, or drag the folder onto the app window. Folder names may contain spaces.
+3. Pick the map directory. The app writes `<folder>.map` into it.
+4. Leave the raw work directory empty. The app creates a temp folder for the chunk files and deletes it after a successful upload. You can supply your own folder instead. It must exist and be empty, and the app empties it after a successful upload. Tick **Keep raw chunk files** only when you want to inspect or debug the chunk files.
+5. Tick **Create private repos** if downloaders should need a token too. Repos are public by default, which means anyone who has the `.map` file can download the data. Keep the `.map` file somewhere safe.
+6. Click **Upload folder**. The app creates repos named `<folder>_0`, `<folder>_1`, and so on, then pushes the chunk files into them.
+
+Notes on upload:
+
+- The app scans the folder and checks free disk space before it starts merging. Git can need close to twice the data size while pushing.
+- If a target repo already exists and is not empty, the upload stops and tells you. Delete that repo on GitHub or upload under a different folder name. An existing empty repo with the right name gets reused, so you can rerun a crashed upload.
+- Symbolic links inside the folder stop the upload. Replace them with real files or folders first.
+- Names that Windows forbids, such as `CON`, `a<b`, or a name ending in a dot or a space, also stop the upload. The error message names the path to rename.
+
+## Download a folder
+
+1. Open the **Download** tab. Pick the `.map` file with **Browse**, or drag the file onto the app window. Both the current map format and legacy Python-era maps work.
+2. Pick a destination folder. It must already exist and be empty.
+3. Fill in the token field only if the repos are private.
+4. Click **Download folder**.
+
+The app clones every repo listed in the `.map` file, then writes the restored files into `<destination>/recreation/<folder>/`. Keep at least twice the data size free in the destination. The app checks this before cloning and stops early if the space is not there.
+
+After every file passes its SHA-256 check, the app deletes the cloned repos it put in `<destination>/download_path/`. Tick **Keep cloned repos** if you want to keep them. Without the `.map` file, the uploaded data cannot be put back together.
 
 ## How it works
 
-```
-UPLOAD                          DOWNLOAD
-------                          --------
-scan folder        ──►  .map + git clone each repo
-merge files        ──►  recreate dirs           ──►  original folder
-  into 50 MB chunks
-create repo per    ──►  push chunks (git)
-  10 chunks
-write .map (v2 JSON: dirs, file byte-ranges + SHA-256, repo URLs)
-```
+Upload runs four steps:
 
-- Files are concatenated (in deterministic path order) into 50 MB chunk
-  files (`<n>.baz`), grouped 10 per repo directory → one GitHub repo each
-  (`<folder>_0`, `<folder>_1`, …). Streaming merge/recreate: memory use is
-  a constant 64 KiB buffer regardless of file sizes.
-- All git operations run via `Command` argument arrays (no shell), with
-  checked exit statuses. The GitHub token is sent as a per-command
-  `http.extraHeader`, never stored in `.git/config`.
-- The v2 `.map` is self-describing JSON (chunk size, hashes, version) and
-  **legacy Python-era maps still load** (`stuff/ubuntu.map` works) — the
-  old positional array format is converted on read.
-- SHA-256 per file is verified while recreating, so a corrupted/truncated
-  download fails loudly instead of producing bad files.
+1. Scan the source folder in a fixed path order.
+2. Concatenate the file contents into 50 MB chunk files named `0.baz`, `1.baz`, and so on.
+3. Group 10 chunk files per repo and push each group with git.
+4. Write the `.map` file.
 
-## Layout
+Download reverses the process. The app clones each listed repo, streams the chunk bytes back into the original files using the byte ranges stored in the map, and verifies the SHA-256 hash of each file as it writes it. A corrupted or truncated download fails with an error instead of reporting success.
+
+The current `.map` format is JSON. It stores the folder name, the directory list, each file's start and end offset in the chunk stream, each file's SHA-256 hash, the chunk size, the chunks per repo, and the repo URLs. Legacy Python-era maps use a positional array format. The app converts those maps when it reads them.
+
+Merging and recreation stream the data through a 64 KiB buffer. Memory use stays flat no matter how large the files are.
+
+All git calls use argument arrays and never go through a shell. The app checks the exit status of every git command. It sends the token as a per-command `http.extraHeader` value, so the token never lands in a repo's `.git/config` file.
+
+Chunk repos set `core.autocrlf` to `false` and carry a `.gitattributes` file that marks `*.baz` files as binary. Clones pass the same setting on the command line. Git for Windows therefore cannot rewrite line endings inside chunk files and corrupt the data.
+
+If an upload fails, the app deletes its auto-created temp folder unless you ticked **Keep raw chunk files**. A work folder you supplied keeps its chunk files after a failure, so you can see what was written before the failure.
+
+## Project layout
 
 ```
-crates/uploadit-core/   pure Rust logic: scan, merge, recreate, git, GitHub API
-                        (+ offline integration tests using local bare repos)
-src-tauri/              thin Tauri shell: 3 commands + progress events
-ui/                     plain HTML/CSS/JS frontend (no build step, no npm)
+crates/uploadit-core/   Core logic. Scan, merge, recreate, git calls, GitHub API.
+                         Integration and adversarial tests run offline against
+                         local bare repos.
+src-tauri/              Thin Tauri shell. Three commands (validate token,
+                         upload, download) plus progress events.
+ui/                     Plain HTML, CSS, and JavaScript. No build step, no npm.
 ```
 
-## Prerequisites
+## Building from source
 
-- Rust (stable) and `git` on PATH.
-- **Linux:** Tauri's system libraries (only needed to build/run the GUI), e.g.
-  on Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev`
-- **Windows:** Rust with the MSVC toolchain, [Git for Windows](https://git-scm.com/download/win)
-  (`git.exe` on PATH), and the Microsoft C++ Build Tools (for the MSVC linker).
-  The WebView2 runtime is embedded in the installer bootstrapper, so end users
-  don't need to install anything extra first.
+### What you need
 
-## Run / test
+- Rust, stable channel.
+- `git` on your `PATH`, for running the app and for the tests that call git.
+- Linux only, for building the GUI: Tauri's system libraries. On Ubuntu, install `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, and `librsvg2-dev`.
+- Windows only: the MSVC toolchain, [Git for Windows](https://git-scm.com/download/win), and the Microsoft C++ Build Tools for the MSVC linker. The Windows installer embeds the WebView2 bootstrapper, so end users do not install the WebView2 runtime separately.
+
+### Commands
 
 ```sh
-# core logic tests (no GUI deps, no network):
+# Run the core tests. They need no GUI libraries and no network.
 cargo test -p uploadit-core
 
-# run the app:
+# Run the app.
 cargo run -p uploadit-tauri
-# or, with the Tauri CLI installed (`cargo install tauri-cli --locked`):
+
+# Or use the Tauri CLI (cargo install tauri-cli --locked).
 cargo tauri dev
-cargo tauri build     # installers/bundles under target/release/bundle
+
+# Build installers into target/release/bundle.
+cargo tauri build
 ```
 
 ### Windows notes
 
-- Build Windows installers **on Windows** (`cargo tauri build` produces
-  `.exe`/`.msi` there; the bundler fetches WiX/NSIS tooling automatically).
-  Cross-building a Windows installer from Linux isn't supported by Tauri.
-- Chunk files are forced through git with `core.autocrlf=false` and
-  `*.baz binary` in `.gitattributes`, so Git for Windows can't rewrite line
-  endings inside chunks and corrupt data.
-- Source folders containing Windows-forbidden names (`CON`, `a<b`, trailing
-  dots/spaces, …) are rejected at scan time with a rename hint — even on
-  Linux/macOS, so maps stay portable.
-- Paths may use either `\` or `/` in the text fields; the native folder
-  picker/drag-and-drop insert the platform form automatically.
-
-## Usage notes
-
-- **Upload:** pick a GitHub token (repo scope), the source folder, and
-  where to write the `.map`. The raw work directory is **optional**:
-  leave it empty and chunks go to a temp folder that is deleted for you
-  after a successful upload (tick "keep raw chunk files" to retain them
-  for debugging). If you supply one it must exist and be empty; it's
-  emptied for you after success. A free-space check runs before merging
-  (git needs up to ~2× the data size transiently). Repos are public by
-  default; tick "private repos" if downloaders should also need a token.
-- **Download:** pick the `.map` and an existing *empty* destination.
-  Repos clone into `<dest>/download_path/` and files are recreated in
-  `<dest>/recreation/<folder>/`. Keep ≥2× the data size free (checked
-  up front); the cloned repos are deleted for you after every file's
-  hash verifies (tick "keep cloned repos" to retain them). You can also
-  drag a folder or `.map` file onto the window.
-- The folder name may contain spaces; symlinks are rejected (they'd be
-  ambiguous to restore).
-- If a repo you target already exists and is non-empty, upload fails fast
-  and tells you — delete that repo on GitHub or use another folder name.
-  An existing *empty* repo of the right name is reused, so a crashed
-  upload can simply be re-run.
-- Without the `.map` file the uploaded data can't be reassembled — keep
-  it safe (and note: with public repos, anyone who gets the map can
-  download the data).
+- Build Windows installers on Windows. Running `cargo tauri build` on Windows produces the Windows installers in `target/release/bundle`. Tauri does not support cross-building a Windows installer from Linux.
+- Text fields accept paths with backslashes or forward slashes. The folder picker and drag and drop insert paths in your operating system's form.
+- The scan rejects Windows-forbidden names on every operating system, so a map made on Linux still downloads cleanly on Windows.
