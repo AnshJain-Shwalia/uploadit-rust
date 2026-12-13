@@ -13,6 +13,11 @@
 
 * { box-sizing: border-box; }
 
+/* The panel rules below set display:flex on sections, which overrides the
+   browser's default [hidden] { display: none }. Without this rule the
+   hidden attribute does nothing and both panels stay visible. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
