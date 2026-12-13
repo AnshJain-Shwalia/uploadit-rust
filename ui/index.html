@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>uploadit</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>uploadit</h1>
+      <p class="tagline">
+        Share large folders through GitHub repos plus a tiny
+        <code>.map</code> manifest — no size limits, no cloud storage bill.
+      </p>
+      <nav class="tabs">
+        <button id="tab-upload" class="tab active" type="button">Upload</button>
+        <button id="tab-download" class="tab" type="button">Download</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ===================== UPLOAD ===================== -->
+      <section id="panel-upload">
+        <div class="field">
+          <label for="up-token">GitHub token</label>
+          <div class="row">
+            <input id="up-token" type="password" autocomplete="off"
+                   placeholder="ghp_… (repo scope)" />
+            <button id="up-validate" class="secondary" type="button">Validate</button>
+          </div>
+          <span id="up-token-status" class="hint"></span>
+        </div>
+
+        <div class="field">
+          <label for="up-source">Folder to upload</label>
+          <div class="row">
+            <input id="up-source" type="text" placeholder="C:\Users\you\Pictures  or  /home/you/Pictures" />
+            <button class="secondary pick-dir" data-target="up-source" type="button">Browse…</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="up-raw">Raw work directory (optional)</label>
+          <div class="row">
+            <input id="up-raw" type="text" placeholder="Leave empty: auto temp folder (recommended)" />
+            <button class="secondary pick-dir" data-target="up-raw" type="button">Browse…</button>
+          </div>
+          <span class="hint">
+            Chunk files are written here, then pushed. Leave empty and a temp
+            folder is created and deleted automatically. If you set one, it
+            must exist and be empty; it's emptied for you after a successful upload.
+          </span>
+        </div>
+
+        <div class="field">
+          <label for="up-mapdir">Directory for the .map file</label>
+          <div class="row">
+            <input id="up-mapdir" type="text" placeholder="C:\Users\you\Documents  or  /home/you/Documents" />
+            <button class="secondary pick-dir" data-target="up-mapdir" type="button">Browse…</button>
+          </div>
+          <span class="hint">Anyone with this .map file (+ repo access) can download the data.</span>
+        </div>
+
+        <label class="check">
+          <input id="up-private" type="checkbox" />
+          Create private repos (downloaders then need a token too)
+        </label>
+
+        <label class="check">
+          <input id="up-keep" type="checkbox" />
+          Keep raw chunk files after upload (debugging; skipped cleanup can eat disk space)
+        </label>
+
+        <button id="up-start" class="primary" type="button">Upload folder</button>
+      </section>
+
+      <!-- ===================== DOWNLOAD ===================== -->
+      <section id="panel-download" hidden>
+        <div class="field">
+          <label for="down-map">.map file</label>
+          <div class="row">
+            <input id="down-map" type="text" placeholder="C:\Users\you\Documents\Pictures.map" />
+            <button id="down-pick-map" class="secondary" type="button">Browse…</button>
+          </div>
+          <span class="hint">Both v2 maps and legacy (Python-era) maps work.</span>
+        </div>
+
+        <div class="field">
+          <label for="down-dest">Destination directory (must exist and be empty)</label>
+          <div class="row">
+            <input id="down-dest" type="text" placeholder="C:\Users\you\restored\Downloads" />
+            <button class="secondary pick-dir" data-target="down-dest" type="button">Browse…</button>
+          </div>
+          <span class="hint">
+            Repos are cloned into <code>download_path/</code> and files recreated in
+            <code>recreation/</code> inside it. Make sure free space ≥ 2× the data size.
+          </span>
+        </div>
+
+        <div class="field">
+          <label for="down-token">GitHub token (optional — only for private repos)</label>
+          <input id="down-token" type="password" autocomplete="off" placeholder="leave empty for public repos" />
+        </div>
+
+        <label class="check">
+          <input id="down-keep-clones" type="checkbox" />
+          Keep cloned repos after download (they're deleted automatically otherwise)
+        </label>
+
+        <button id="down-start" class="primary" type="button">Download folder</button>
+      </section>
+
+      <section class="log-section">
+        <h2>Log</h2>
+        <pre id="log" aria-live="polite"></pre>
+      </section>
+    </main>
+
+    <script src="main.js"></script>
+  </body>
+</html>

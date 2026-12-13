@@ -1,0 +1,16 @@
+[package]
+name = "uploadit-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core upload/download logic for uploadit (no GUI, no Python)"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+fs2 = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+walkdir = "2"
