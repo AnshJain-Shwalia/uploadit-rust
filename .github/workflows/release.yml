@@ -70,9 +70,9 @@ jobs:
       - name: Collect installers into dist
         run: |
           mkdir -p dist
-          find artifacts -type f \( -name '*.deb' -o -name '*.AppImage' \
-            -o -name '*.rpm' -o -name '*.msi' -o -name '*.exe' \
-            -o -name '*.dmg' -o -name '*.app.tar.gz' \) | while read -r f; do
+          find artifacts -type f \( -name 'uploadit_*.deb' -o -name 'uploadit_*.AppImage' \
+            -o -name 'uploadit-*.rpm' -o -name 'uploadit_*.msi' -o -name 'uploadit_*.exe' \
+            -o -name 'uploadit_*.dmg' -o -name 'uploadit_*.tar.gz' \) | while read -r f; do
             name="$(basename "$f")"
             if [ -e "dist/$name" ]; then
               echo "duplicate installer name: $name" >&2
